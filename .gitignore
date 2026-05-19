@@ -2,3 +2,4 @@
 beryl-ui.tar.gz
 deploy/node_modules/@next/swc-linux-x64-gnu/next-swc.linux-x64-gnu.node
 .next/
+node_modules/

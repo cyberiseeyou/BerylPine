@@ -14,6 +14,24 @@ Instead of 45 fragmented modules that require massive storage and heavy dependen
 
 By utilizing OpenWRT's built-in utilities (`dnsmasq`, `hostapd`, `iptables`, `iw`), we drastically reduce the reliance on heavy third-party packages.
 
+## Architecture
+The application is built with **Next.js 14** using the App Router. 
+- **Global State**: Managed via `UiContext` for theme and session settings.
+- **System Interaction**: The `/api/run` endpoint executes shell commands on the router.
+- **Styling**: Tailwind CSS with full dark-mode support.
+- **Testing**: Jest for unit/integration tests and Playwright for E2E flows.
+
+For more details, see the [Implementation Plan](./docs/superpowers/plans/2026-05-19-full-pineapple-dashboard-plan.md).
+
+## Features
+- **Dashboard**: Real-time system health and network status widgets.
+- **Clients**: Comprehensive table of connected devices with OS detection and blocking.
+- **Recon**: WiFi network scanning and host discovery.
+- **Rogue AP**: Advanced SSID management and captive portal deployment.
+- **Attacks**: Integrated attack wizards (e.g., Deauthentication).
+- **Logs**: Real-time log streaming via Server-Sent Events (SSE).
+- **Settings**: Categorized system configuration (Network, Storage, etc.).
+
 ## Prerequisites
 1. **Root Access:** SSH access to your Beryl-AX router.
 2. **Storage:** An external USB drive or MicroSD card is recommended for running Node.js.

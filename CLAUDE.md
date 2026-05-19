@@ -54,9 +54,9 @@ Reference implementation: https://github.com/canstralian/beryl-ax-pineapple
 - **Build production**: `npm run build`
 - **Run lint**: `npm run lint`
 - **Run tests**:
-  - All: `npm run test`
-  - Single test file: `npm run test:file -- filename.test.tsx`
-  - Desktop tests: `npm run test:desktop`
+  - Unit/Integration: `npm run test:unit`
+  - End-to-End: `npm run test:e2e`
+  - Single test file: `npm run test -- filename.test.tsx`
 - **Execute CLI commands**: `node utils/run.ts <command> [args...]`
   - Example: `node utils/run.ts network-scan --wifi`
 

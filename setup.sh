@@ -1,11 +1,7 @@
 #!/bin/sh
 
 # setup.sh - FULL AUTOMATED setup for Beryl-AX Pineapple UI
-# This script handles:
-# 1. System tool dependencies
-# 2. Node.js & NPM installation
-# 3. NPM cache redirection to external storage
-# 4. App dependency installation & Build
+# Resilient Edition - Supports Standalone Pre-built mode
 
 set -e # Exit on error
 
@@ -13,27 +9,37 @@ echo "------------------------------------------------"
 echo "Beryl-AX Pineapple UI - Automated Setup"
 echo "------------------------------------------------"
 
-# 1. Update and install system dependencies
-echo "[1/5] Updating opkg and installing tools..."
+# Check if running as root
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Error: This script must be run as root."
+    exit 1
+fi
+
+# 1. Update and install basic system dependencies
+echo "[1/6] Updating opkg and installing core tools..."
 opkg update
-opkg install bash curl wget tcpdump nmap aircrack-ng macchanger iw wireless-tools node node-npm
+opkg install bash curl wget tcpdump nmap aircrack-ng macchanger iw wireless-tools
 
-# 2. Handle Storage & NPM Cache
-echo "[2/5] Configuring storage optimization and SWAP..."
+# 2. Handle Storage & Entware Setup
+echo "[2/6] Configuring storage and Entware..."
 
-# Try to find external mount point
 EXT_DIR=$(pwd)
+STORAGE_ROOT=""
+
 if [ -d "/tmp/mountd/disk1_part1" ]; then
     STORAGE_ROOT="/tmp/mountd/disk1_part1"
 elif [ -d "/mnt/sda1" ]; then
     STORAGE_ROOT="/mnt/sda1"
+elif [ -d "/mnt/mmcblk0p1" ]; then
+    STORAGE_ROOT="/mnt/mmcblk0p1"
 else
-    STORAGE_ROOT=$(dirname "$EXT_DIR")
+    echo "Error: No external storage detected. Next.js requires external storage."
+    exit 1
 fi
 
 echo "Using external storage at: $STORAGE_ROOT"
 
-# Create a swap file to prevent OOM errors during npm install/build
+# Create swap file (still good to have for general stability)
 if [ ! -f "$STORAGE_ROOT/swapfile" ]; then
     echo "Creating 512MB swap file..."
     dd if=/dev/zero of="$STORAGE_ROOT/swapfile" bs=1M count=512
@@ -42,33 +48,48 @@ if [ ! -f "$STORAGE_ROOT/swapfile" ]; then
 fi
 swapon "$STORAGE_ROOT/swapfile" || echo "Swap already active"
 
-# Redirect NPM cache to external storage to avoid ENOSPC errors
-NPM_CACHE="$STORAGE_ROOT/.npm-cache"
-mkdir -p "$NPM_CACHE"
-npm config set cache "$NPM_CACHE" --global
-
-# Clean up internal storage cache if it exists
-if [ -d "/root/.npm" ]; then
-    echo "Cleaning up internal flash cache..."
-    rm -rf /root/.npm
+# Setup Entware
+if [ ! -f "/opt/bin/opkg" ]; then
+    echo "Setting up/Repairing Entware on external storage..."
+    if [ -d "/opt" ] && [ ! -L "/opt" ]; then
+        mv /opt /opt.old || true
+    fi
+    rm -rf "$STORAGE_ROOT/entware"
+    mkdir -p "$STORAGE_ROOT/entware"
+    ln -sf "$STORAGE_ROOT/entware" /opt
+    wget -O - http://bin.entware.net/aarch64-k3.10/installer/generic.sh | sh
 fi
 
-# 3. Install App Dependencies
-echo "[3/5] Installing application dependencies (this may take a while)..."
+# Update PATH
+export PATH="/opt/bin:/opt/sbin:$PATH"
+
+# 3. Check for Standalone Build
+if [ -f "./server.js" ]; then
+    echo "------------------------------------------------"
+    echo "STANDALONE BUILD DETECTED!"
+    echo "Skipping heavy NPM install and Build steps."
+    echo "------------------------------------------------"
+    /opt/bin/opkg update
+    /opt/bin/opkg install node
+    
+    echo "Setup Complete! Start with: PORT=8080 node server.js"
+    exit 0
+fi
+
+# 4. Traditional Install (if no standalone found)
+echo "[3/6] Installing Node.js 18+ via Entware..."
+/opt/bin/opkg update
+/opt/bin/opkg install node node-npm
+
+echo "[4/6] Installing application dependencies..."
 cd "$EXT_DIR"
-# Use --no-package-lock to avoid issues with different npm versions
+rm -rf node_modules package-lock.json
 npm install --no-package-lock
 
-# 4. Build the Application
-echo "[4/5] Building the Next.js application..."
-npm run build
+echo "[5/6] Building Next.js application..."
+NODE_OPTIONS="--max-old-space-size=1024" npm run build
 
-# 5. Final Instructions
 echo "------------------------------------------------"
-echo "[5/5] SETUP COMPLETE!"
-echo "------------------------------------------------"
-echo "You can now start the server with:"
-echo "  npm run start -- -p 8080"
-echo ""
-echo "Access the UI at: http://192.168.8.1:8080"
+echo "[6/6] SETUP COMPLETE!"
+echo "Access at: http://$(uci get network.lan.ipaddr 2>/dev/null || echo "192.168.8.1"):8080"
 echo "------------------------------------------------"
